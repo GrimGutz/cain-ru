@@ -1,4 +1,4 @@
-import { UI_TRANSLATIONS, translateUiPattern } from "./ui-translations.mjs";
+import { UI_TRANSLATIONS, UI_DEFAULT_VALUES, translateUiPattern } from "./ui-translations.mjs";
 
 const MODULE_ID = "cain-ru";
 const SYSTEM_ID = "cain";
@@ -85,6 +85,29 @@ const translationState = {
 
 let originalData = { packs: {}, sins: {} };
 
+// Other modules (e.g. cain-ru-1-4) may layer their own translations on top of this one.
+// extraSources: [{ path: "modules/<id>/compendium/cain", files: ["cain.<pack>.json", ...] }]
+// sinDossierOverrides: { <sinType>: { <field>: value, attackRoll: {...} } }
+globalThis.CONFIG ??= {};
+CONFIG.CAIN_RU ??= {};
+CONFIG.CAIN_RU.extraSources ??= [];
+CONFIG.CAIN_RU.sinDossierOverrides ??= {};
+CONFIG.CAIN_RU.textOverrides ??= {};
+
+function getSinTranslation(sinType) {
+  const base = SIN_DOSSIER_TRANSLATIONS[sinType];
+  const override = CONFIG.CAIN_RU?.sinDossierOverrides?.[sinType];
+  if (!override) return base;
+  return { ...base, ...override, attackRoll: { ...(base?.attackRoll ?? {}), ...(override.attackRoll ?? {}) } };
+}
+
+// Every wording this module (or an overlay) may have written into a sin's field.
+function getKnownSinTexts(sinType, field) {
+  const base = SIN_DOSSIER_TRANSLATIONS[sinType]?.[field];
+  const override = CONFIG.CAIN_RU?.sinDossierOverrides?.[sinType]?.[field];
+  return [base, override].filter((value) => typeof value === "string");
+}
+
 const DOMAIN_NAME_ALIASES = {
   "Keeper of the Ludic Menagerie": "The Keeper of the Ludic Menagerie",
   "The Fattening of Rage": "The Fatttening of Rate"
@@ -119,15 +142,15 @@ const TEXT_TRANSLATIONS = {
   "Source": "Источник",
   "Overview": "Обзор",
   "Skills & Agendas": "Навыки и подходы",
-  "XP & Advancements": "Опыт и улучшения",
+  "XP & Advancements": "Опыт и продвижение",
   "Talismans": "Талисманы",
   "Survival": "Выживание",
   "Did you survive?": "Вы выжили?",
   "Up to 1 from first agenda": "До 1 опыта за первый пункт подхода",
   "You don't seem to have a primary agenda - consider adding one...": "У вас нет основного подхода - стоит добавить его...",
   "Up to 2 from bold agendas": "До 2 опыта за выделенные пункты подхода",
-  "Injuries/Afflictions": "Травмы/недуги",
-  "Did you take an injury or affliction?": "Вы получили травму или недуг?",
+  "Injuries/Afflictions": "Ранения/недуги",
+  "Did you take an injury or affliction?": "Вы получили ранение или недуг?",
   "Tasks": "Задачи",
   "Abilities": "Способности",
   "Select Item:": "Выберите предмет:",
@@ -144,8 +167,8 @@ const TEXT_TRANSLATIONS = {
   "Create custom content for your CAIN game": "Создавайте собственный контент для игры CAIN",
   "Agenda": "Подход",
   "Blasphemy": "Богохульство",
-  "Bond": "Уза",
-  "Bond Abilities": "Способности узы",
+  "Bond": "Связь",
+  "Bond Abilities": "Способности связи",
   "Afflictions": "Недуги",
   "Items": "Предметы",
   "Sin Marks": "Метки греха",
@@ -166,44 +189,44 @@ const TEXT_TRANSLATIONS = {
   "Examples:": "Примеры:",
   "Create Blasphemy": "Создать богохульство",
   "Add Power": "Добавить силу",
-  "Psyche Burst:": "Психический всплеск:",
+  "Psyche Burst:": "Псионический всплеск:",
   "Uses": "Использует",
   "No-Cost Mode": "Режим без затрат",
   "Multiple": "Несколько",
   "Create Standalone Power": "Создать отдельную силу",
   "Power Name": "Название силы",
   "Is Passive Power": "Пассивная сила",
-  "Psyche Burst Options": "Параметры психического всплеска",
-  "Uses Psyche Burst": "Тратит психический всплеск",
-  "Has No-Psyche Mode": "Есть режим без психики",
+  "Psyche Burst Options": "Параметры псионического всплеска",
+  "Uses Psyche Burst": "Тратит псионический всплеск",
+  "Has No-Psyche Mode": "Есть режим без псионики",
   "Can Use Multiple Bursts": "Можно тратить несколько всплесков",
   "Keywords": "Ключевые слова",
   "Power Description": "Описание силы",
   "Create Power": "Создать силу",
-  "Create Bond (Virtue)": "Создать узу (добродетель)",
-  "Bond Name": "Название узы",
+  "Create Bond (Virtue)": "Создать связь (добродетель)",
+  "Bond Name": "Название связи",
   "Virtue Name": "Название добродетели",
   "High Blasphemy Unlock Level": "Уровень открытия высшего богохульства",
   "Level 0 - Immediate": "Уровень 0 - сразу",
   "Level 1": "Уровень 1",
   "Level 2": "Уровень 2",
   "Level 3": "Уровень 3",
-  "The bond level at which the associated High Blasphemy is unlocked.": "Уровень узы, на котором открывается связанное высшее богохульство.",
-  "Strictures": "Запреты",
-  "Add Stricture": "Добавить запрет",
-  "Rules that must be followed while bonding with this virtue. Breaking a stricture costs 1d3 stress.": "Правила, которым нужно следовать при связи с этой добродетелью. Нарушение запрета стоит 1d3 стресса.",
-  "No strictures added yet. Click \"Add Stricture\" to define the rules of this bond.": "Запреты еще не добавлены. Нажмите «Добавить запрет», чтобы задать правила этой узы.",
+  "The bond level at which the associated High Blasphemy is unlocked.": "Уровень связи, на котором открывается связанное высшее богохульство.",
+  "Strictures": "Обеты",
+  "Add Stricture": "Добавить обет",
+  "Rules that must be followed while bonding with this virtue. Breaking a stricture costs 1d3 stress.": "Правила, которым нужно следовать при связи с этой добродетелью. Нарушение обета стоит 1d3 стресса.",
+  "No strictures added yet. Click \"Add Stricture\" to define the rules of this bond.": "Обеты еще не добавлены. Нажмите «Добавить обет», чтобы задать правила этой связи.",
   "Bond System Info": "Справка по узам",
   "Permanent Ability": "Постоянная способность",
-  "Bond Level Required": "Требуемый уровень узы",
+  "Bond Level Required": "Требуемый уровень связи",
   "Level 1 - 1 Mission Survived": "Уровень 1 - 1 пережитая миссия",
   "Level 2 - 2 Missions Survived": "Уровень 2 - 2 пережитые миссии",
   "Level 3 - 3 Missions Survived (Max)": "Уровень 3 - 3 пережитые миссии (макс.)",
-  "Psyche Burst Requirements": "Требования психического всплеска",
-  "Requires Psyche Burst": "Требует психический всплеск",
-  "Psyche Burst Cost": "Цена в психических всплесках",
-  "Set to 0 for \"all remaining Psyche Bursts (minimum 1)\"": "Поставьте 0 для «все оставшиеся психические всплески (минимум 1)».",
-  "Create Bond Ability": "Создать способность узы",
+  "Psyche Burst Requirements": "Требования псионического всплеска",
+  "Requires Psyche Burst": "Требует псионический всплеск",
+  "Psyche Burst Cost": "Цена в псионических всплесках",
+  "Set to 0 for \"all remaining Psyche Bursts (minimum 1)\"": "Поставьте 0 для «все оставшиеся псионические всплески (минимум 1)».",
+  "Create Bond Ability": "Создать способность связи",
   "Create Affliction": "Создать недуг",
   "Affliction Name": "Название недуга",
   "Create Item": "Создать предмет",
@@ -232,12 +255,12 @@ const TEXT_TRANSLATIONS = {
   "Scrip": "Скрип",
   "Right click to clear": "ПКМ: очистить",
   "Cat Level": "Уровень CAT",
-  "XP & Advancements": "Опыт и улучшения",
-  "Advancements": "Улучшения",
+  "XP & Advancements": "Опыт и продвижение",
+  "Advancements": "Продвижения",
   "Divine Agony": "Божественная агония",
-  "Injuries": "Травмы",
+  "Injuries": "Ранения",
   "Stress": "Стресс",
-  "Dice Roller": "Бросок кубов",
+  "Dice Roller": "Бросок кубиков",
   "Select Skill": "Выберите навык",
   "Use Divine Agony": "Использовать божественную агонию",
   "Teamwork": "Командная работа",
@@ -245,32 +268,32 @@ const TEXT_TRANSLATIONS = {
   "Hard": "Сложно",
   "HARD": "СЛОЖНО",
   "RISKY": "РИСК",
-  "Extra Dice": "Дополнительные кубы",
+  "Extra Dice": "Дополнительные кубики",
   "Roll": "Бросить",
-  "ADVANCEMENT": "УЛУЧШЕНИЕ",
-  "At the end of each session, answer each question, then mark xp. Cash an advance each time you mark 4.": "В конце каждой сессии ответьте на вопросы и отметьте опыт. Получайте улучшение каждый раз, когда отмечаете 4.",
+  "ADVANCEMENT": "ПРОДВИЖЕНИЕ",
+  "At the end of each session, answer each question, then mark xp. Cash an advance each time you mark 4.": "В конце каждой сессии ответьте на вопросы и отметьте опыт. Получайте продвижение каждый раз, когда отмечаете 4.",
   "Did you survive?": "Вы выжили?",
   "Did you follow your first agenda item?": "Вы следовали первому пункту своего подхода?",
   "Did you follow at least one bolded agenda item?": "Вы следовали хотя бы одному выделенному пункту подхода?",
   "Did you follow two or more bolded agenda items?": "Вы следовали двум или более выделенным пунктам подхода?",
-  "Did you take an injury or affliction?": "Вы получили травму или недуг?",
+  "Did you take an injury or affliction?": "Вы получили ранение или недуг?",
   "ACTION ASSESSMENT METRIC": "МЕТРИКА ОЦЕНКИ ДЕЙСТВИЯ",
   "SUCCESS": "УСПЕХ",
-  "Admin rolls the risk die": "Админ бросает куб риска",
+  "Admin rolls the risk die": "Администратор бросает кубик риска",
   "Successes on a 6": "Успехи только на 6",
   "Teamwork (Combine highest bonuses)": "Командная работа (объедините лучшие бонусы)",
   "Setup yourself or another: (+1D, -risk, or -hard)": "Подготовить себя или другого: (+1D, -риск или -сложность)",
-  "Spend 1 psyche burst to use your powers (+1D)": "Потратьте 1 психический всплеск, чтобы использовать силы (+1D)",
+  "Spend 1 psyche burst to use your powers (+1D)": "Потратьте 1 псионический всплеск, чтобы использовать силы (+1D)",
   "Use your abilities": "Используйте способности",
-  "Bargain with the Admin (Gain a hook or tradeoff)": "Торгуйтесь с Админом (получите зацепку или компромисс)",
+  "Bargain with the Admin (Gain a hook or tradeoff)": "Торгуйтесь с Администратором (получите зацепку или компромисс)",
   "Sin Overflow": "Переполнение греха",
   "Roll Sin Marks": "Бросить метки греха",
   "Clear Sin Marks": "Очистить метки греха",
   "EVOLVE": "ЭВОЛЮЦИЯ",
-  "Psyche Burst Charges": "Заряды психического всплеска",
-  "No Psyche Burst Data": "Нет данных психического всплеска",
-  "Using any blasphemy power requires a psyche burst. Some can spend multiple for extra benefit.": "Любая сила богохульства требует психический всплеск. Некоторые силы могут тратить несколько всплесков ради дополнительного эффекта.",
-  "You always start a mission with three psyche bursts.": "Вы всегда начинаете миссию с тремя психическими всплесками.",
+  "Psyche Burst Charges": "Заряды псионического всплеска",
+  "No Psyche Burst Data": "Нет данных псионического всплеска",
+  "Using any blasphemy power requires a psyche burst. Some can spend multiple for extra benefit.": "Любая сила богохульства требует псионический всплеск. Некоторые силы могут тратить несколько всплесков ради дополнительного эффекта.",
+  "You always start a mission with three psyche bursts.": "Вы всегда начинаете миссию с тремя псионическими всплесками.",
   "Drag or search for agenda to add to your sheet.": "Перетащите или найдите подход, чтобы добавить его на лист.",
   "Click \"Add Task\" button below to add custom tasks, or tasks will auto-populate when you add an agenda.": "Нажмите «Добавить задачу», чтобы добавить свою задачу; задачи также заполнятся автоматически при добавлении подхода.",
   "Select abilities from the dropdown below, or they will auto-populate when you add an agenda.": "Выберите способности в списке ниже; они также заполнятся автоматически при добавлении подхода.",
@@ -292,7 +315,7 @@ const TEXT_TRANSLATIONS = {
   "Afflict a Player": "Наложить недуг на игрока",
   "Use Complication": "Использовать осложнение",
   "Use Threat": "Использовать угрозу",
-  "Severe Attack": "Сильная атака",
+  "Severe Attack": "Серьёзная атака",
   "Use Domain": "Использовать домен",
   "No talismans are bound to this sin... go add some!": "К этому греху не привязаны талисманы... добавьте их.",
   "Palace / Pressure": "Дворец / давление",
@@ -309,7 +332,7 @@ const TEXT_TRANSLATIONS = {
   "No domain, drag one here!": "Доменов нет, перетащите сюда один.",
   "Domains are separate items. If you don't see any domains, import them from the Domains compendium first, then drag them here.": "Домены являются отдельными предметами. Если вы не видите доменов, сначала импортируйте их из библиотеки доменов, затем перетащите сюда.",
   "Human": "Человек",
-  "Drifter": "Скиталец",
+  "Drifter": "Бродяга",
   "Anomaly": "Аномалия",
   "Sin Variant": "Вариант греха",
   "Pseudo-Sin": "Псевдогрех",
@@ -330,9 +353,9 @@ const TEXT_TRANSLATIONS = {
   "Conditional Effects": "Условные эффекты",
   "Behavior": "Поведение",
   "Appearance": "Внешность",
-  "GM Notes": "Заметки ведущего",
+  "GM Notes": "Заметки Администратора",
   "Stress Output": "Выход стресса",
-  "Dice Formula": "Формула кубов",
+  "Dice Formula": "Формула кубиков",
   "On Roll of 1": "При результате 1",
   "On Roll of 2-3": "При результате 2-3",
   "On Roll of 4+": "При результате 4+",
@@ -342,7 +365,7 @@ const TEXT_TRANSLATIONS = {
   "Stress Inflicted": "Наносимый стресс",
   "Creates Complication": "Создает осложнение",
   "Creates Threat": "Создает угрозу",
-  "Die Roll Attached": "Прикреплен бросок куба",
+  "Die Roll Attached": "Прикреплен бросок кубика",
   "Capabilities": "Возможности",
   "Add Capability": "Добавить возможность",
   "Special Abilities": "Особые способности",
@@ -366,11 +389,11 @@ const TEXT_TRANSLATIONS = {
   "Link": "Связать",
   "Psyche Roll": "Бросок Псионики",
   "Psyche": "Псионика",
-  "Use Psyche Burst": "Использовать психический всплеск",
+  "Use Psyche Burst": "Использовать псионический всплеск",
   "Use Burst": "Использовать всплеск",
   "Print Questions": "Вывести вопросы",
   "Severe Attack Roll": "Бросок сильной атаки",
-  "Dice Rolled:": "Брошенные кубы:",
+  "Dice Rolled:": "Брошенные кубики:",
   "Successes:": "Успехи:",
   "Total Successes:": "Всего успехов:",
   "Number of 1's (Successes):": "Число единиц (успехов):",
@@ -398,15 +421,15 @@ const TEXT_TRANSLATIONS = {
   "Kit and Items": "Снаряжение и предметы",
   "Agendas": "Подходы",
   "Roll Tables": "Таблицы бросков",
-  "Opponents & Drifters": "Противники и скитальцы",
-  "Virtues (Bonds)": "Добродетели (узы)",
+  "Opponents & Drifters": "Противники и бродяги",
+  "Virtues (Bonds)": "Добродетели (связи)",
   "Homebrew": "Хоумбрю",
-  "Recreation": "Отдых",
+  "Recreation": "Досуг",
   "Lore & Archives": "Лор и архивы",
   "Stats & Advancements": "Характеристики и развитие",
-  "Bio & Bonds": "Биография и узы",
+  "Bio & Bonds": "Биография и связи",
   "Biography": "Биография",
-  "Bonds": "Узы",
+  "Bonds": "Связи",
   "Sex": "Пол",
   "Height": "Рост",
   "Weight": "Вес",
@@ -418,14 +441,14 @@ const TEXT_TRANSLATIONS = {
   "+1 Max XP": "+1 макс. опыт",
   "-1 Max XP": "-1 макс. опыт",
   "End Session XP": "Опыт за конец сессии",
-  "Rest Dice Modifier": "Модификатор кубов отдыха",
-  "Roll Rest Dice": "Бросить кубы отдыха",
+  "Rest Dice Modifier": "Модификатор кубиков отдыха",
+  "Roll Rest Dice": "Бросить кубики отдыха",
   "Roll Psyche": "Бросок Псионики",
   "Roll Psyche (N/A)": "Бросок Псионики (н/д)",
-  "Roll your psyche dice": "Бросить кубы психики",
-  "You can always spend a psyche burst to add +1 advantage die to any roll (yours or an ally’s) by using your blasphemies in a creative way.": "Вы всегда можете потратить психический всплеск, чтобы добавить +1 куб преимущества к любому броску своему или союзника, творчески используя свои богохульства.",
+  "Roll your psyche dice": "Бросить кубики псионики",
+  "You can always spend a psyche burst to add +1 advantage die to any roll (yours or an ally’s) by using your blasphemies in a creative way.": "Вы всегда можете потратить псионический всплеск, чтобы добавить +1 кубик преимущества к любому броску своему или союзника, творчески используя свои богохульства.",
   "You can recover them by resting during a hunt (see pg. 38) or through the uses of abilities.": "Вы можете восстановить их отдыхом во время охоты или применением способностей.",
-  "You can always use psyche for minor effects such as:": "Психику всегда можно использовать для малых эффектов, например:",
+  "You can always use psyche for minor effects such as:": "Псионику всегда можно использовать для малых эффектов, например:",
   "producing a faint light or aura around something or someone": "создать слабый свет или ауру вокруг предмета или существа",
   "producing minor force at a distance (like a gust of wind)": "создать слабое воздействие на расстоянии, например порыв ветра",
   "making electrical lights or appliances flicker": "заставить электрические лампы или приборы мерцать",
@@ -443,74 +466,74 @@ const TEXT_TRANSLATIONS = {
   "Keywords": "Ключевые слова",
   "Toggle Animation": "Переключить анимацию",
   "Edit this character's copy": "Редактировать копию этого персонажа",
-  "Has no-psyche mode": "Есть режим без психики",
-  "Uses psyche burst": "Тратит психический всплеск",
+  "Has no-psyche mode": "Есть режим без псионики",
+  "Uses psyche burst": "Тратит псионический всплеск",
   "Can use multiple bursts": "Можно тратить несколько всплесков",
-  "No Psyche": "Без психики",
-  "Uses Psyche": "Тратит психику",
+  "No Psyche": "Без псионики",
+  "Uses Psyche": "Использует псионику",
   "Plus Psyche": "Доп. псионика",
-  "Pick a virtue to bond with at the start of a mission. Surviving missions increases your bond level (max 3). Bond benefits are permanent even when not actively bonding.": "Выберите добродетель для узы в начале миссии. Пережитые миссии повышают уровень узы (макс. 3). Преимущества узы постоянны, даже когда вы не поддерживаете ее активно.",
+  "Pick a virtue to bond with at the start of a mission. Surviving missions increases your bond level (max 3). Bond benefits are permanent even when not actively bonding.": "Выберите добродетель для связи в начале миссии. Пережитые миссии повышают уровень связи (макс. 3). Преимущества связи постоянны, даже когда вы не поддерживаете ее активно.",
   "Virtue:": "Добродетель:",
-  "Bond Level:": "Уровень узы:",
-  "Strictures:": "Запреты:",
+  "Bond Level:": "Уровень связи:",
+  "Strictures:": "Обеты:",
   "Lvl": "Ур.",
   "Permanent": "Постоянная",
-  "Requires all remaining Psyche Bursts (min 1)": "Требует все оставшиеся психические всплески (мин. 1)",
-  "Psyche Burst(s)": "психический всплеск",
-  "Spend Psyche Burst": "Потратить психический всплеск",
-  "View Full Bond": "Открыть полную узу",
-  "No bonds assigned. Drag a Bond item here to add one.": "Узы не назначены. Перетащите предмет узы сюда, чтобы добавить.",
+  "Requires all remaining Psyche Bursts (min 1)": "Требует все оставшиеся псионические всплески (мин. 1)",
+  "Psyche Burst(s)": "псионический всплеск",
+  "Spend Psyche Burst": "Потратить псионический всплеск",
+  "View Full Bond": "Открыть полную связь",
+  "No bonds assigned. Drag a Bond item here to add one.": "Связи не назначены. Перетащите предмет связи сюда, чтобы добавить.",
   "A sin mark is a physical manifestation of wild power overflow on your body, evidence of your partial transformation into a sin. You can find a list of sin marks, their effects, and their table, on pg. 86. A sin mark is a new, permanent part of your character. It grants new, beneficial power, and grants you new abilities.": "Метка греха - физическое проявление неконтролируемого переполнения силы на вашем теле, признак частичного превращения в грех. Метка греха становится новой постоянной частью персонажа, дает полезную силу и новые способности.",
   "Add a description of what your marks look like...": "Опишите, как выглядят ваши метки...",
-  "Current Marks:": "Текущие метки:",
+  "Current Marks:": "Текущие отметки:",
   "No items found": "Предметы не найдены",
   "No agendas found": "Подходы не найдены",
   "No blasphemies found": "Богохульства не найдены",
   "Requires": "Требует",
   "Remove": "Удалить",
   "Use": "Использовать",
-  "Quirk — an optional alternate/additive passive from Games for Freaks": "Особенность - альтернативная или дополнительная пассивная сила из «Игр для уродов»",
+  "Quirk — an optional alternate/additive passive from Games for Freaks": "Причуда — альтернативная или дополнительная пассивная способность из «Игр для фриков»",
   "No more available Abilites": "Больше нет доступных способностей",
   "There are no more selectable powers.": "Больше нет доступных сил для выбора.",
   "None": "Нет",
-  "Additional Dice:": "Дополнительные кубы:",
+  "Additional Dice:": "Дополнительные кубики:",
   "Hard Roll (only 6's count as success):": "Сложный бросок (успех только на 6):",
-  "No Psyche Burst charges available!": "Нет доступных зарядов психического всплеска!",
+  "No Psyche Burst charges available!": "Нет доступных зарядов псионического всплеска!",
   "-- Select a Power --": "-- Выберите силу --",
   "-- Select Common Use --": "-- Выберите обычное применение --",
   "No Cost Mode": "Режим без затрат",
   "1 Burst": "1 всплеск",
   "Multiple Bursts": "Несколько всплесков",
-  "Add +1 advantage die to roll": "Добавить +1 куб преимущества к броску",
+  "Add +1 advantage die to roll": "Добавить +1 кубик преимущества к броску",
   "Produce faint light or aura": "Создать слабый свет или ауру",
   "Produce minor force at distance": "Создать слабое воздействие на расстоянии",
   "Make electrical lights flicker": "Заставить электрический свет мерцать",
   "Warm or cool body surface": "Нагреть или охладить поверхность тела",
   "Blast": "Всплеск силы",
   "Blasphemy Power:": "Сила богохульства:",
-  "Common Psyche Uses:": "Обычное применение психики:",
+  "Common Psyche Uses:": "Обычное применение псионики:",
   "Or Custom Use:": "Или свое применение:",
   "Number of Bursts to Use:": "Количество всплесков:",
-  "Available Psyche Bursts:": "Доступные психические всплески:",
-  "Psyche Burst Used": "Психический всплеск использован",
+  "Available Psyche Bursts:": "Доступные псионические всплески:",
+  "Psyche Burst Used": "Псионический всплеск использован",
   "Use:": "Применение:",
   "Description:": "Описание:",
   "Please select a power, common use, or enter a custom use!": "Выберите силу, обычное применение или введите свое применение!",
-  "This lets you create a new affliction. If your Admin has an existing one in mind, they should add it from the player overview section or by dragging it to you sheet.": "Здесь можно создать новый недуг. Если у ведущего уже есть готовый недуг, он может добавить его из обзора игроков или перетащить на ваш лист.",
-  "This lets you create a new task. If you or your Admin has an existing one in mind, they should add by dragging it to you sheet.": "Здесь можно создать новую задачу. Если у вас или ведущего уже есть готовая задача, добавьте ее перетаскиванием на лист.",
+  "This lets you create a new affliction. If your Admin has an existing one in mind, they should add it from the player overview section or by dragging it to you sheet.": "Здесь можно создать новый недуг. Если у Администратора уже есть готовый недуг, он может добавить его из обзора игроков или перетащить на ваш лист.",
+  "This lets you create a new task. If you or your Admin has an existing one in mind, they should add by dragging it to you sheet.": "Здесь можно создать новую задачу. Если у вас или Администратора уже есть готовая задача, добавьте ее перетаскиванием на лист.",
   "Bold Task": "Выделенная задача",
-  "Dice Modifier:": "Модификатор кубов:",
-  "Add or subtract dice based on the following questions:": "Добавьте или уберите кубы по следующим вопросам:",
+  "Dice Modifier:": "Модификатор кубиков:",
+  "Add or subtract dice based on the following questions:": "Добавьте или уберите кубики по следующим вопросам:",
   "Affliction Roll": "Бросок недуга",
   "Affliction:": "Недуг:",
 "Roll:": "Бросок:",
-  "Stats & Advancements": "Характеристики и улучшения",
-  "Bio & Bonds": "Биография и узы",
+  "Stats & Advancements": "Характеристики и продвижение",
+  "Bio & Bonds": "Биография и связи",
   "Kit and Items": "Снаряжение и предметы",
   "Sin": "Грех",
   "SIN": "ГРЕХ",
   "Psyche": "Псионика",
-  "Use Psyche Burst": "Потратить психический всплеск",
+  "Use Psyche Burst": "Потратить псионический всплеск",
   "Available Abilities": "Доступные способности",
   "Available Abilities:": "Доступные способности:",
   "Available Powers": "Доступные силы",
@@ -522,13 +545,13 @@ const TEXT_TRANSLATIONS = {
   "Did you follow your first agenda item": "Вы следовали первому пункту своего подхода",
   "Did you follow at least one bolded agenda item": "Вы следовали хотя бы одному выделенному пункту подхода",
   "Did you follow two or more bolded agenda items": "Вы следовали двум или более выделенным пунктам подхода",
-  "Did you take an injury or affliction": "Вы получили травму или недуг",
+  "Did you take an injury or affliction": "Вы получили ранение или недуг",
   "1 Max XP": "1 макс. опыт",
-  "Bond Level": "Уровень узы",
+  "Bond Level": "Уровень связи",
   "Virtue": "Добродетель",
-  "Current Marks": "Текущие метки",
+  "Current Marks": "Текущие отметки",
   "Roll Psyche (d6)": "Бросок Псионики (d6)",
-  "You can always use psyche for minor effects such as": "Психику всегда можно использовать для малых эффектов, например",
+  "You can always use psyche for minor effects such as": "Псионику всегда можно использовать для малых эффектов, например",
   "Type:": "Тип:",
   "Form:": "Форма:",
   "Category:": "Категория:",
@@ -538,7 +561,7 @@ const TEXT_TRANSLATIONS = {
   "Afflict a Player": "Наложить недуг на игрока",
   "Use Complication": "Использовать осложнение",
   "Use Threat": "Использовать угрозу",
-  "Severe Attack": "Сильная атака",
+  "Severe Attack": "Серьёзная атака",
   "Use Domain": "Использовать домен",
   "No talismans are bound to this sin... go add some!": "К этому греху не привязаны талисманы... добавьте их.",
   "Palace / Pressure": "Дворец / давление",
@@ -566,12 +589,12 @@ const TEXT_TRANSLATIONS = {
   "Hound": "Гончая",
   "Centipede": "Сколопендра",
   "[REDACTED]": "[ЗАСЕКРЕЧЕНО]",
-  "Form I/Severed": "Форма I / Отсечённый",
-  "Form II/Fused": "Форма II / Слитый",
+  "Form I/Severed": "Форма I / Отделённый",
+  "Form II/Fused": "Форма II / Слившийся",
   "Form III/Bound": "Форма III / Связанный",
   "Opponent Name": "Имя противника",
   "Human": "Человек",
-  "Drifter": "Скиталец",
+  "Drifter": "Бродяга",
   "Anomaly": "Аномалия",
   "Sin Variant": "Вариант греха",
   "Pseudo-Sin": "Псевдогрех",
@@ -602,10 +625,10 @@ const TEXT_TRANSLATIONS = {
   "How does this opponent act?": "Как ведёт себя этот противник?",
   "Appearance": "Внешность",
   "Physical description...": "Физическое описание...",
-  "GM Notes": "Заметки ведущего",
+  "GM Notes": "Заметки Администратора",
   "Lore, plot hooks, secret weaknesses, or session-specific reminders...": "Лор, сюжетные зацепки, тайные слабости или напоминания для сессии...",
   "Stress Output": "Выходной стресс",
-  "Dice Formula": "Формула кубов",
+  "Dice Formula": "Формула кубиков",
   "On Roll of 1": "При броске 1",
   "On Roll of 2-3": "При броске 2-3",
   "On Roll of 4+": "При броске 4+",
@@ -621,7 +644,7 @@ const TEXT_TRANSLATIONS = {
   "Kills lights, triggers alarm...": "Гасит свет, запускает тревогу...",
   "Creates Threat": "Создаёт угрозу",
   "Fires weapon, pins target...": "Стреляет, прижимает цель...",
-  "Die Roll Attached": "Привязанный бросок куба",
+  "Die Roll Attached": "Привязанный бросок кубика",
   "On 1-2: extra effect, On 5+: reduced damage...": "На 1-2: доп. эффект, на 5+: сниженный урон...",
   "Drag afflictions here from compendium": "Перетащите недуги сюда из справочника",
   "Capabilities": "Возможности",
@@ -636,7 +659,7 @@ const TEXT_TRANSLATIONS = {
   "Roll Reaction": "Бросить реакцию",
   "Apply Affliction": "Применить недуг",
   "Source:": "Источник:",
-  "Core p.XX, Games for Freaks p.XX": "Основная книга, стр. XX; «Игры для уродов», стр. XX",
+  "Core p.XX, Games for Freaks p.XX": "Основная книга, стр. XX; «Игры для фриков», стр. XX",
   "+ Add tag": "+ Добавить тег",
   "Description...": "Описание...",
   "Choose an Exorcist to Attack:": "Выберите экзорциста для атаки:",
@@ -668,17 +691,17 @@ const TEXT_TRANSLATIONS = {
   "Unknown threat selected": "Выбрана неизвестная угроза.",
   "Domain removed.": "Домен удалён.",
   "Need to add a domain before using quick domain actions!": "Перед быстрыми действиями домена нужно добавить домен.",
-  "… +3 dice maximum": "... максимум +3 куба",
-  "â€¦ +3 dice maximum": "... максимум +3 куба"
+  "… +3 dice maximum": "... максимум +3 кубика",
+  "â€¦ +3 dice maximum": "... максимум +3 кубика"
 };
 
 const ATTRIBUTE_TRANSLATIONS = {
   "Name": "Название",
-  "Bond Name": "Название узы",
+  "Bond Name": "Название связи",
   "Ability Name": "Название способности",
   "Describe what this ability does...": "Опишите, что делает эта способность...",
-  "Paste Bond Ability UUID here": "Вставьте UUID способности узы",
-  "Enter new stricture...": "Введите новый запрет...",
+  "Paste Bond Ability UUID here": "Вставьте UUID способности связи",
+  "Enter new stricture...": "Введите новый обет...",
   "Paste Blasphemy Power UUID here": "Вставьте UUID силы богохульства",
   "Enter Ability UUID": "Введите UUID способности",
   "Search world items to add to sheet...": "Искать предметы мира для добавления на лист...",
@@ -688,13 +711,13 @@ const ATTRIBUTE_TRANSLATIONS = {
   "Question...": "Вопрос...",
   "Answer...": "Ответ...",
   "Notes about the hunt...": "Заметки об охоте...",
-  "Describe your creative use of psyche...": "Опишите творческое применение психики...",
+  "Describe your creative use of psyche...": "Опишите творческое применение псионики...",
   "Task description...": "Описание задачи...",
   "Ability name...": "Название способности...",
   "Ability description (use {<CAT> type modifier} for CAT formatting)...": "Описание способности (используйте {<CAT> type modifier} для форматирования CAT)...",
-  "Enter stricture (e.g., 'Never lie', 'Always help the innocent')...": "Введите запрет (например, «Никогда не лги», «Всегда помогай невинным»)...",
+  "Enter stricture (e.g., 'Never lie', 'Always help the innocent')...": "Введите обет (например, «Никогда не лги», «Всегда помогай невинным»)...",
   "Right click to clear": "ПКМ: очистить",
-  "Quirk - an optional alternate/additive passive from Games for Freaks": "Особенность - альтернативная или дополнительная пассивная сила из «Игр для уродов»"
+  "Quirk - an optional alternate/additive passive from Games for Freaks": "Причуда — альтернативная или дополнительная пассивная способность из «Игр для фриков»"
 };
 
 const SIN_DOSSIER_TRANSLATIONS = {
@@ -705,15 +728,15 @@ const SIN_DOSSIER_TRANSLATIONS = {
     complications: `Гасит свет, вызывает туман, беспрерывно извергает мерзость на кого-то, хоронит экзорциста в грязи, слизи или рвоте, прижимает экзорциста, выпускает едкую вонь, разбивает стены, пол или потолок, отступает во тьму, добавляет свидетеля, использует домен.`,
     threats: `Схватить экзорциста и выдавить из него жизнь. Швырнуть экзорциста сквозь стену. Обрушить архитектуру. Призвать прислужников. Убить свидетелей. Заразить темными пульсирующими венами. Вызвать внезапный потоп или заморозку. Ослепить кого-то в облаке миазмы. Использовать домен. Сделать что-то темное, сокрушающее или мерзкое.`,
     traumaQuestions: [
-      "Кто или что столкнуло тебя в эту яму?",
-      "Кто или что удерживает тебя от падения за край?",
+      "Кто или что загнало тебя в эту яму?",
+      "Кто или что удерживает тебя от того, чтобы сорваться с обрыва?",
       "Чего ты больше всего стыдишься?"
     ],
     severeQuestions: [
-      "Тебе помогает другой человек?",
-      "Можешь ли ты ухватиться за что-то рядом?",
-      "Есть ли у тебя источник яркого света или тепла?",
-      "Огр отвлечен, ослаблен или находится под давлением?"
+      "Помогает ли вам кто-то ещё?",
+      "Можете ли вы ухватиться за что-нибудь поблизости?",
+      "Есть ли у вас источник яркого света или тепла?",
+      "Отвлечён ли огр, мешает ли ему что-то или он находится под каким-либо давлением?"
     ],
     severeAttackDescription: `<div>
       <h2>Описание</h2>
@@ -721,15 +744,15 @@ const SIN_DOSSIER_TRANSLATIONS = {
       <h3>Активация способности</h3>
       <p>Начните с запаса 6d6. Затем уберите по одному кубику за каждый пункт:</p>
       <ul>
-        <li>Тебе помогает другой человек?</li>
-        <li>Можешь ли ты ухватиться за что-то рядом?</li>
-        <li>Есть ли у тебя источник яркого света или тепла?</li>
-        <li>Огр отвлечен, ослаблен или находится под давлением?</li>
+        <li>Помогает ли вам кто-то ещё?</li>
+        <li>Можете ли вы ухватиться за что-нибудь поблизости?</li>
+        <li>Есть ли у вас источник яркого света или тепла?</li>
+        <li>Отвлечён ли огр, мешает ли ему что-то или он находится под каким-либо давлением?</li>
       </ul>
       <p>Затем бросьте кубики. Экзорцист и все, кто ему помогает, получают 1 стресс за каждый брошенный кубик независимо от результата.</p>
       <h3>Последствия</h3>
-      <p>Если выпала хотя бы одна "1", выбранный экзорцист немедленно получает травму и недуг "искалеченные конечности": вся физическая активность сложна, если ее не подготовил союзник или если персонаж не участвует в командной работе.</p>
-      <p>Если выпало две или больше "1", у экзорциста отрывает одну или несколько конечностей. Бросьте 1d3: 1 - рука, 2 - нога, 3 - обе ноги. Бросьте 1d6 для стороны: левая на 1-3, правая на 4-6. Экзорцист получает травму, теряет сознание до конца сцены, а затем вся физическая активность для него сложна без командной работы. После миссии он может приспособиться к инвалидности, и этот эффект перестанет действовать; решите с Админом, как персонаж восстанавливается.</p>
+      <p>Если выпала хотя бы одна "1", выбранный экзорцист немедленно получает ранение и недуг "искалеченные конечности": вся физическая активность сложна, если ее не подготовил союзник или если персонаж не участвует в командной работе.</p>
+      <p>Если выпало две или больше "1", у экзорциста отрывает одну или несколько конечностей. Бросьте 1d3: 1 - рука, 2 - нога, 3 - обе ноги. Бросьте 1d6 для стороны: левая на 1-3, правая на 4-6. Экзорцист получает ранение, теряет сознание до конца сцены, а затем вся физическая активность для него сложна без командной работы. После миссии он может приспособиться к инвалидности, и этот эффект перестанет действовать; решите с Администратором, как персонаж восстанавливается.</p>
     </div>`,
     attackRoll: { lowDamage: "1 стресс", mediumDamage: "2 стресса", highDamage: "3 стресса" }
   },
@@ -740,15 +763,15 @@ const SIN_DOSSIER_TRANSLATIONS = {
     complications: `Прыгает на мощных ногах вне досягаемости или протискивается в тесное место. Запутывает в ловушках. Обнаруживает скрытую взрывчатку. Запускает охрану или сигнализацию. Извергает слизь или содержимое желудка. Добавляет свидетеля, использует домен.`,
     threats: `Призвать телохранителей. Украсть что-то у экзорцистов. Обрушить или швырнуть объект окружения. Взорвать бомбу. Ударить кого-то мощными ногами. Проглотить что-то или кого-то целиком. Наложить крючок. Использовать домен. Сделать что-то хитрое, эффектное или шокирующее.`,
     traumaQuestions: [
-      "Чего ты заслуживал, но тебе в этом отказали?",
+      "Что ты заслуживал, но чего тебя лишили?",
       "Пока ты голодал, кто пировал?",
-      "Где для тебя проходит черта?"
+      "Где проходит грань?"
     ],
     severeQuestions: [
-      "Ты принимаешь свои силы?",
-      "Твои союзники достаточно близко, чтобы коснуться тебя кожа к коже?",
-      "Готов ли ты расстаться со своим снаряжением?",
-      "Жаба отвлечена, ослаблена или находится под давлением?"
+      "Принимаете ли вы свои силы?",
+      "Находятся ли ваши союзники достаточно близко, чтобы прикоснуться к вам кожей к коже?",
+      "Готовы ли вы расстаться со своим снаряжением?",
+      "Препятствуют ли жабе, отвлекают ли её или она находится под каким-либо давлением?"
     ],
     severeAttackDescription: `<div>
       <h2>Описание</h2>
@@ -756,10 +779,10 @@ const SIN_DOSSIER_TRANSLATIONS = {
       <h3>Активация способности</h3>
       <p>Начните с запаса 6d6. Затем уберите по одному кубику за каждый пункт:</p>
       <ul>
-        <li>Ты принимаешь свои силы?</li>
-        <li>Твои союзники достаточно близко, чтобы коснуться тебя кожа к коже?</li>
-        <li>Готов ли ты расстаться со своим снаряжением? Если да, Жаба отвлекается на кражу всего уже отмеченного снаряжения, а твой КП заполняется. Эти вещи исчезают до поражения Жабы.</li>
-        <li>Жаба отвлечена, ослаблена или находится под давлением?</li>
+        <li>Принимаете ли вы свои силы?</li>
+        <li>Находятся ли ваши союзники достаточно близко, чтобы прикоснуться к вам кожей к коже?</li>
+        <li>Готовы ли вы расстаться со своим снаряжением? Если да, жаба отвлекается на кражу всего уже отмеченного снаряжения, а все ваши ОС считаются потраченными. Эти вещи исчезают до поражения жабы.</li>
+        <li>Препятствуют ли жабе, отвлекают ли её или она находится под каким-либо давлением?</li>
       </ul>
       <p>Затем бросьте кубики. Экзорцист и все, кто ему помогает, получают 1 стресс за каждый брошенный кубик независимо от результата.</p>
       <h3>Последствия</h3>
@@ -771,19 +794,19 @@ const SIN_DOSSIER_TRANSLATIONS = {
   idol: {
     palace: `Идолы обычно проявляют дворец там, где находится их культ, чаще всего в населенных местах. У них может быть публичное прикрытие, скрывающее вход во дворец и сам культ: новостная или интернет-программа, группа, концертный зал, религиозное собрание и так далее. Настоящая штаб-квартира культа обычно спрятана лучше и труднее доступна. В центре часто находится вход во дворец; идол может приглашать туда избранных культистов, чтобы окончательно расположить их к себе. В зависимости от устремлений греха интерьер таких дворцов обычно является памятником самовлюбленности и напоминает: • роскошные поместья • ночные клубы или концертные залы • красивые пентхаусы в высотках • религиозные залы или места поклонения. Дворцы идола: роскошные, позолоченные, воздушные, пленительные, впечатляющие, безвкусные, священные.`,
     appearance: `Идолы часто выглядят человекоподобно. Они могут казаться тем, кого желает их носитель: идеальным романтическим партнером, родительской фигурой или лучшим другом. В слиянии с носителями они могут улучшать их до "идеальных", более совершенных версий самих себя, усиливая черты, которые носитель считает желанными, и устраняя то, что кажется ему нежелательным. В них есть божественная, потусторонняя красота, способная ошеломлять людей, особенно безблагодатных. Если идола загнать в угол или если он хочет показать силу, он способен принимать другие, гораздо более страшные формы.`,
-    pressure: `Идолы собирают вокруг себя культы и постепенно расширяют их. Это может быть круг обычных поклонников или люди, полностью попавшие под их власть. Идол низкой категории обычно собирает культ из нескольких десятков человек, а высокой категории - из сотен или тысяч. Пока идол жив, культисты полностью и без колебаний преданы ему и его носителю, выполняя приказы и желания верхушки культа без вопросов. Идол способен тайно добавлять НПЦ в культ. Каждый раз, когда давление растет, Админ выбирает НПЦ, которого игроки уже встретили на миссии, и добавляет его в культ. Игрокам не обязательно сразу раскрывать это.`,
+    pressure: `Идолы собирают вокруг себя культы и постепенно расширяют их. Это может быть круг обычных поклонников или люди, полностью попавшие под их власть. Идол низкой категории обычно собирает культ из нескольких десятков человек, а высокой категории - из сотен или тысяч. Пока идол жив, культисты полностью и без колебаний преданы ему и его носителю, выполняя приказы и желания верхушки культа без вопросов. Идол способен тайно добавлять НПЦ в культ. Каждый раз, когда давление растет, Администратор выбирает НПЦ, которого игроки уже встретили на миссии, и добавляет его в культ. Игрокам не обязательно сразу раскрывать это.`,
     complications: `Взбудоражить толпу, очаровать кого-то, ослепить славой, захлестнуть эмоциями, вытянуть секреты, обезоружить кого-то, исторгнуть галлюцинации, добавить свидетеля, использовать домен.`,
     threats: `Призвать культистов. Причинить парализующую боль. Перегрузить чувства. Заставить экзорцистов чем-то пожертвовать. Обнажить слабость. Очаровать экзорциста. Захватить пленников. Наложить крючок. Использовать домен. Сделать что-то эмоционально сокрушительное, манипулятивное или шокирующее.`,
     traumaQuestions: [
-      "О чем ты мечтаешь?",
+      "Какова твоя мечта?",
       "Почему ты отказался от своей мечты?",
-      "Почему ты считаешь, что тебя невозможно любить?"
+      "Почему ты считаешь, что тебя никто не сможет полюбить?"
     ],
     severeQuestions: [
-      "Ты далеко от идола?",
-      "Есть ли в твоей жизни любовь?",
-      "Кто-то из помогающих тебе действительно о тебе заботится? Он может описать как.",
-      "Идол отвлечен, ослаблен или находится под давлением?"
+      "Вы находитесь далеко от идола?",
+      "Есть ли в вашей жизни любовь?",
+      "Заботится ли о вас кто-то из помогающих вам? Он может описать, как именно.",
+      "Мешает ли что-нибудь идолу, отвлечён ли он или находится ли под каким-либо давлением?"
     ],
     severeAttackDescription: `<div>
       <h2>Описание</h2>
@@ -791,16 +814,16 @@ const SIN_DOSSIER_TRANSLATIONS = {
       <h3>Активация способности</h3>
       <p>Начните с запаса 6d6. Затем уберите по одному кубику за каждый пункт:</p>
       <ul>
-        <li>Ты далеко от идола?</li>
-        <li>Есть ли в твоей жизни любовь?</li>
-        <li>Кто-то из помогающих тебе действительно о тебе заботится? Он может описать как.</li>
-        <li>Идол отвлечен, ослаблен или находится под давлением?</li>
+        <li>Вы находитесь далеко от идола?</li>
+        <li>Есть ли в вашей жизни любовь?</li>
+        <li>Заботится ли о вас кто-то из помогающих вам? Он может описать, как именно.</li>
+        <li>Мешает ли что-нибудь идолу, отвлечён ли он или находится ли под каким-либо давлением?</li>
       </ul>
       <p>Затем бросьте кубики. Экзорцист и все, кто ему помогает, получают 1 стресс за каждый брошенный кубик независимо от результата.</p>
       <h3>Последствия</h3>
-      <p>Если выпала хотя бы одна "1", выбранный экзорцист должен ответить на вопрос: кого из союзников он желает сильнее всего? Ответ может быть платоническим, а идол может дать ему шанс передумать.</p>
-      <p>Если ответ "никого" или "себя", идол мгновенно наносит травму и лишает выбранного экзорциста сознания до конца сцены.</p>
-      <p>Если ответ - другой союзник, идол насильно сращивает их плоть. Это не имеет немедленных вредных эффектов, но пока они слиты, оба могут действовать только в командной работе друг с другом. После отдыха экзорцисты могут остаться слитыми или насильно разделиться; это наносит каждому травму. Иначе эффект заканчивается после охоты, когда CAIN безопасно разделяет их.</p>
+      <p>Если выпала хотя бы одна "1", выбранный экзорцист должен ответить на вопрос: к кому из союзников его влечёт сильнее всего? Ответ может быть платоническим, а идол может дать ему шанс передумать.</p>
+      <p>Если ответ "никого" или "себя", идол мгновенно наносит ранение и лишает выбранного экзорциста сознания до конца сцены.</p>
+      <p>Если ответ - другой союзник, идол насильно сращивает их плоть. Это не имеет немедленных вредных эффектов, но пока они слиты, оба могут действовать только в командной работе друг с другом. После отдыха экзорцисты могут остаться слитыми или насильно разделиться; это наносит каждому ранение. Иначе эффект заканчивается после охоты, когда CAIN безопасно разделяет их.</p>
       <p>Если выпало две или больше "1", эффект длится до конца охоты и не может закончиться раньше.</p>
     </div>`,
     attackRoll: { lowDamage: "1 стресс", mediumDamage: "2 стресса", highDamage: "3 стресса" }
@@ -813,14 +836,14 @@ const SIN_DOSSIER_TRANSLATIONS = {
     threats: `Карать огнем. Вершить суд с небес. Швырнуть в психическую тюрьму. Заставить экзорциста столкнуться с собственными преступлениями. Схватить бронированной рукой. Пронзить святыми шипами. Наложить крючок. Использовать домен. Сделать что-то праведное, обжигающее или подавляющее.`,
     traumaQuestions: [
       "Что ты потерял?",
-      "Что главное ты исправил бы в мире?",
-      "О ком ты пожалел, что оставил его позади, когда вознесся в свое Королевство?"
+      "Что ты хотел бы изменить в этом мире в первую очередь?",
+      "О ком ты сожалеешь, что оставил его позади, когда вознёсся в своё Королевство?"
     ],
     severeQuestions: [
-      "Ты невиновен в преступлениях?",
-      "Ты лжец или мошенник?",
-      "Ты жил согласно своим идеалам?",
-      "Лорд отвлечен, ослаблен или находится под давлением?"
+      "Вы невиновны в преступлениях?",
+      "Вы честный человек?",
+      "Вы жили в соответствии со своими идеалами?",
+      "Мешает ли что-нибудь лорду, отвлекает ли его что-нибудь или находится ли он под каким-либо давлением?"
     ],
     severeAttackDescription: `<div>
       <h2>Описание</h2>
@@ -828,10 +851,10 @@ const SIN_DOSSIER_TRANSLATIONS = {
       <h3>Активация способности</h3>
       <p>Лорд связывает выбранного экзорциста божественными цепями и начинает скорый суд. Начните с запаса 6d6. Затем уберите по одному кубику за каждый пункт:</p>
       <ul>
-        <li>Ты невиновен в преступлениях?</li>
-        <li>Ты лжец или мошенник?</li>
-        <li>Ты жил согласно своим идеалам?</li>
-        <li>Лорд отвлечен, ослаблен или находится под давлением?</li>
+        <li>Вы невиновны в преступлениях?</li>
+        <li>Вы честный человек?</li>
+        <li>Вы жили в соответствии со своими идеалами?</li>
+        <li>Мешает ли что-нибудь лорду, отвлекает ли его что-нибудь или находится ли он под каким-либо давлением?</li>
       </ul>
       <p>Затем бросьте кубики, пока Лорд выносит приговор и карает выбранного экзорциста огнем.</p>
       <h3>Последствия</h3>
@@ -843,19 +866,19 @@ const SIN_DOSSIER_TRANSLATIONS = {
   hound: {
     palace: `Дворец гончей обычно крайне прост: едва связный и размытый ландшафт режущего ветра, кипящего дождя, нереального жара и лижущего пламени. В отличие от других дворцов, он часто меняет местоположение вместе с гончей, пока та ведет охоту. Вход обычно находится в заброшенном или дикого вида месте: в пустых зданиях, дренажных каналах, на свалках, в сгоревших машинах или в древесных дуплах. Дворцы гончей: адские, кровавые, пустынные, непригодные для жизни, свирепые, хаотичные. Давление: Злоба.`,
     appearance: `Гончие - активные, постоянно движущиеся грехи, дергающиеся от едва сдерживаемой ярости. Они часто принимают звериную форму и могут вести себя по-звериному: бегать на четвереньках и кусаться, даже если выглядят гуманоидно. Обычно они жилистые, крайне быстрые и сильные. Люди инстинктивно боятся их и чувствуют присутствие гончей, даже если не видят ее. Выжившие жертвы часто описывают первобытный ужас и ощущение, что на них охотится дикое животное.`,
-    pressure: `Гончая хранит злобу к конкретному человеку или группе людей. Пока ее цели живы, она всеми силами выслеживает их и убивает жестоко и кроваво. При подготовке миссии Админ должен назначить трех конкретных людей целями злобы гончей; это могут быть цели, выросшие из первоначальной обиды, или представители группы, на которую направлена злоба. Злоба легко перекидывается на невиновных: членов семьи, друзей или коллег виновников. • Когда давление растет, гончая выслеживает одну из своих целей и пытается убить ее. Если экзорцисты рядом, они могут помешать этому в сцене конфликта. Если нет, цель жестоко убита. • Если все цели убиты, гончая выбирает НПЦ, которого экзорцисты уже встретили, и добавляет его к своей злобе как новую цель. Если давление достигает максимума, гончая получает +1 CAT и добавляет к своей злобе всех НПЦ и экзорцистов.`,
+    pressure: `Гончая хранит злобу к конкретному человеку или группе людей. Пока ее цели живы, она всеми силами выслеживает их и убивает жестоко и кроваво. При подготовке миссии Администратор должен назначить трех конкретных людей целями злобы гончей; это могут быть цели, выросшие из первоначальной обиды, или представители группы, на которую направлена злоба. Злоба легко перекидывается на невиновных: членов семьи, друзей или коллег виновников. • Когда давление растет, гончая выслеживает одну из своих целей и пытается убить ее. Если экзорцисты рядом, они могут помешать этому в сцене конфликта. Если нет, цель жестоко убита. • Если все цели убиты, гончая выбирает НПЦ, которого экзорцисты уже встретили, и добавляет его к своей злобе как новую цель. Если давление достигает максимума, гончая получает +1 CAT и добавляет к своей злобе всех НПЦ и экзорцистов.`,
     complications: `Двигается быстрее, чем глаз успевает уследить, поджигает все вокруг, источает огромный пар или жар, впадает в ярость, обрастает дополнительными клинками, увеличивается в размере и силе, добавляет свидетеля, использует домен.`,
     threats: `Причинить огромный сопутствующий ущерб. Попытаться разорвать кого-то пополам. Разорвать людей на части. Плюнуть потоками кипящей крови. Швырнуть кого-то сквозь крышу или стену. Нарезать все лентами. Наложить крючок. Использовать домен. Сделать что-то жестокое, уничтожающее или безумное.`,
     traumaQuestions: [
-      "Кто причинил тебе зло?",
-      "Как именно тебе причинили зло?",
+      "Кто тебя обидел?",
+      "Как тебя обидели?",
       "Чем ты не готов пожертвовать?"
     ],
     severeQuestions: [
-      "У тебя есть меч или что-то похожее?",
-      "Ты спокоен, собран и сосредоточен?",
-      "У тебя есть щит или что-то похожее?",
-      "Гончая отвлечена, ослаблена или находится под давлением?"
+      "Есть ли у вас меч (или что-то подобное)?",
+      "Вы спокойны, собранны и сосредоточены?",
+      "Есть ли у вас щит (или что-то подобное)?",
+      "Мешает ли что-нибудь гончей, отвлекает ли её внимание или находится ли она под каким-либо давлением?"
     ],
     severeAttackDescription: `<div>
       <h2>Описание</h2>
@@ -863,10 +886,10 @@ const SIN_DOSSIER_TRANSLATIONS = {
       <h3>Активация способности</h3>
       <p>Начните с запаса 6d6. Затем уберите по одному кубику за каждый пункт:</p>
       <ul>
-        <li>У тебя есть меч или что-то похожее?</li>
-        <li>Ты спокоен, собран и сосредоточен?</li>
-        <li>У тебя есть щит или что-то похожее?</li>
-        <li>Гончая отвлечена, ослаблена или находится под давлением?</li>
+        <li>Есть ли у вас меч (или что-то подобное)?</li>
+        <li>Вы спокойны, собранны и сосредоточены?</li>
+        <li>Есть ли у вас щит (или что-то подобное)?</li>
+        <li>Мешает ли что-нибудь гончей, отвлекает ли её внимание или находится ли она под каким-либо давлением?</li>
       </ul>
       <p>Затем бросайте кубики по одному. Гончая немедленно отделяет выбранного экзорциста от группы: швыряет в карманное измерение, пробивает им стену, сбрасывает с автострады. Затем она атакует его с неизмеримой яростью, и каждый бросок кубика представляет отдельную атаку.</p>
       <h3>Последствия</h3>
@@ -884,13 +907,13 @@ const SIN_DOSSIER_TRANSLATIONS = {
     traumaQuestions: [
       "От чего ты пытаешься сбежать?",
       "Что ты больше всего ненавидишь в человечестве?",
-      "О чем ты больше всего сожалеешь?"
+      "О чём ты больше всего сожалеешь?"
     ],
     severeQuestions: [
-      "Можешь ли ты двигаться быстро и без помех?",
-      "Может ли кто-то из помогающих толкнуть или схватить тебя?",
-      "Можешь ли ты простить носителя Сколопендры?",
-      "Сколопендра отвлечена, ослаблена или находится под давлением?"
+      "Можете ли вы двигаться быстро и без помех?",
+      "Может ли кто-то из помогающих вам толкнуть или схватить вас?",
+      "Можете ли вы простить носителя сколопендры?",
+      "Мешает ли что-нибудь сколопендре, отвлекает ли её внимание или находится ли она под каким-либо давлением?"
     ],
     severeAttackDescription: `<div>
       <h2>Описание</h2>
@@ -898,20 +921,20 @@ const SIN_DOSSIER_TRANSLATIONS = {
       <h3>Активация способности</h3>
       <p>Начните с запаса 6d6. Затем уберите по одному кубику за каждый пункт:</p>
       <ul>
-        <li>Можешь ли ты двигаться быстро и без помех?</li>
-        <li>Может ли кто-то из помогающих толкнуть или схватить тебя?</li>
-        <li>Можешь ли ты простить носителя Сколопендры?</li>
-        <li>Сколопендра отвлечена, ослаблена или находится под давлением?</li>
+        <li>Можете ли вы двигаться быстро и без помех?</li>
+        <li>Может ли кто-то из помогающих вам толкнуть или схватить вас?</li>
+        <li>Можете ли вы простить носителя сколопендры?</li>
+        <li>Мешает ли что-нибудь сколопендре, отвлекает ли её внимание или находится ли она под каким-либо давлением?</li>
       </ul>
       <p>Затем бросьте кубики. Сколопендра стреляет под давлением струей мутагенного яда в выбранного экзорциста, растворяя все препятствия и плоть на пути с невероятной силой.</p>
       <h3>Последствия</h3>
       <p>Экзорцист и все, кто ему помогает, получают 1 стресс за каждый брошенный кубик независимо от результата.</p>
-      <p>Если выпала хотя бы одна "1", выбранный экзорцист получает травму и бросает по таблице постоянных шрамов.</p>
+      <p>Если выпала хотя бы одна "1", выбранный экзорцист получает ранение и бросает по таблице постоянных шрамов.</p>
       <p>Если выпало две или больше "1", выбранный экзорцист выбирает один вариант:</p>
       <ul>
         <li>мгновенно погибает;</li>
         <li>переживает переполнение греха, чтобы избежать мгновенной смерти;</li>
-        <li>получает травму и вместо этого трижды бросает по таблице постоянных шрамов:</li>
+        <li>получает ранение и вместо этого трижды бросает по таблице постоянных шрамов:</li>
         <ul>
           <li>отсутствующий глаз, сросшийся намертво;</li>
           <li>большой обесцвеченный участок кожи;</li>
@@ -1207,10 +1230,10 @@ function translateDynamic(value) {
   if (rollPsyche) return `Бросок Псионики (${rollPsyche[1]})`;
 
   const psycheCost = value.match(/^Requires (.+) Psyche Burst\(s\)$/);
-  if (psycheCost) return `Требует психических всплесков: ${psycheCost[1]}`;
+  if (psycheCost) return `Требует псионических всплесков: ${psycheCost[1]}`;
 
   const currentMarks = value.match(/^Current Marks: (.+)$/);
-  if (currentMarks) return `Текущие метки: ${currentMarks[1]}`;
+  if (currentMarks) return `Текущие отметки: ${currentMarks[1]}`;
 
   const addedToActor = value.match(/^Added (.+) to (.+)$/);
   if (addedToActor) return `Добавлено: ${addedToActor[1]} -> ${addedToActor[2]}`;
@@ -1225,19 +1248,19 @@ function translateDynamic(value) {
   if (alreadyAdded) return `${alreadyAdded[1]} уже добавлено этому персонажу`;
 
   const notEnoughBursts = value.match(/^Not enough Psyche Bursts! You only have (.+)\.$/);
-  if (notEnoughBursts) return `Недостаточно психических всплесков. Доступно только ${notEnoughBursts[1]}.`;
+  if (notEnoughBursts) return `Недостаточно псионических всплесков. Доступно только ${notEnoughBursts[1]}.`;
 
   const usedBurst = value.match(/^Used (.+) Psyche Bursts? for (.+)$/);
-  if (usedBurst) return `Потрачено психических всплесков: ${usedBurst[1]} на ${usedBurst[2]}`;
+  if (usedBurst) return `Потрачено псионических всплесков: ${usedBurst[1]} на ${usedBurst[2]}`;
 
   const rolledSinMark = value.match(/^Rolled Sin Mark: (.+) with ability: (.+)$/);
   if (rolledSinMark) return `Бросок метки греха: ${rolledSinMark[1]}, способность: ${rolledSinMark[2]}`;
 
   const rollingRest = value.match(/^Rolling Rest Dice: (.+)$/);
-  if (rollingRest) return `Бросок кубов отдыха: ${rollingRest[1]}`;
+  if (rollingRest) return `Бросок кубиков отдыха: ${rollingRest[1]}`;
 
   const diceResults = value.match(/^Dice Results: (.+)$/);
-  if (diceResults) return `Результаты кубов: ${diceResults[1]}`;
+  if (diceResults) return `Результаты кубиков: ${diceResults[1]}`;
 
   const skillRoll = value.match(/^(.+) Roll$/i);
   if (skillRoll) {
@@ -1246,7 +1269,7 @@ function translateDynamic(value) {
   }
 
   const dieRoll = value.match(/^Die: (.+)$/);
-  if (dieRoll) return `Куб: ${dieRoll[1]}`;
+  if (dieRoll) return `Кубик: ${dieRoll[1]}`;
 
   const actorReaction = value.match(/^(.+) - Reaction$/);
   if (actorReaction) return `${actorReaction[1]} - реакция`;
@@ -1289,10 +1312,10 @@ function translateDynamic(value) {
   if (usesThreat) return `${usesThreat[1]} использует угрозу: ${translateText(usesThreat[2])}!`;
 
   const usesBondAbility = value.match(/^(.+) uses a Bond Ability$/);
-  if (usesBondAbility) return `${usesBondAbility[1]} использует способность узы`;
+  if (usesBondAbility) return `${usesBondAbility[1]} использует способность связи`;
 
   const activatesBondAbility = value.match(/^(.+) activates a Bond Ability!$/);
-  if (activatesBondAbility) return `${activatesBondAbility[1]} активирует способность узы!`;
+  if (activatesBondAbility) return `${activatesBondAbility[1]} активирует способность связи!`;
 
   const level = value.match(/^Level (\d)(?: - (.+))?$/);
   if (level) {
@@ -1309,7 +1332,8 @@ function translateDynamic(value) {
 function translateText(value) {
   const normalized = normalizeText(value);
   if (!normalized) return value;
-  return TEXT_TRANSLATIONS[normalized]
+  return CONFIG.CAIN_RU?.textOverrides?.[normalized]
+    ?? TEXT_TRANSLATIONS[normalized]
     ?? ATTRIBUTE_TRANSLATIONS[normalized]
     ?? UI_TRANSLATIONS[normalized]
     ?? SKILL_TRANSLATIONS[normalized.toLowerCase()]
@@ -1355,6 +1379,47 @@ function translateAttributes(element) {
     if (!value) continue;
     const translated = translateText(value);
     if (translated !== value) element.setAttribute(attr, translated);
+  }
+  translateDefaultFieldValue(element);
+}
+
+let huntQuestionTranslationScheduled = false;
+
+// Store the Russian questions in one write, so chat messages about the hunt use them too.
+function scheduleHuntQuestionTranslation() {
+  if (huntQuestionTranslationScheduled || !game.user?.isGM) return;
+  huntQuestionTranslationScheduled = true;
+  setTimeout(async () => {
+    huntQuestionTranslationScheduled = false;
+    try {
+      const hunt = foundry.utils.deepClone(game.settings.get("cain", "currentHunt"));
+      let changed = false;
+      for (const trauma of hunt?.traumas ?? []) {
+        const translated = UI_DEFAULT_VALUES[normalizeText(trauma?.question)];
+        if (translated) {
+          trauma.question = translated;
+          changed = true;
+        }
+      }
+      if (changed) await game.settings.set("cain", "currentHunt", hunt);
+    } catch (error) {
+      console.warn("CAIN RU | Could not translate hunt trauma questions", error);
+    }
+  }, 0);
+}
+
+// The hunt tracker stores English default trauma questions; show and save them in Russian instead.
+function translateDefaultFieldValue(element) {
+  if (element.tagName === "INPUT" && element.classList?.contains("hunt-trauma-question")) {
+    const translated = UI_DEFAULT_VALUES[normalizeText(element.value)];
+    if (translated) {
+      element.value = translated;
+      scheduleHuntQuestionTranslation();
+    }
+  }
+  if (element.tagName === "TEXTAREA" && element.name === "traumas" && !element.value && !element.dataset.cainRuFilled) {
+    element.dataset.cainRuFilled = "1";
+    element.value = Object.values(UI_DEFAULT_VALUES).join("\n");
   }
 }
 
@@ -1492,6 +1557,10 @@ function isDefaultSinDossierText(value, sinType, field) {
   const original = field === "severeAttackDescription"
     ? originalData.sins?.[sinType]?.severeAttack?.description
     : originalData.sins?.[sinType]?.[field];
+  // Earlier module versions wrote their own wording; it may be replaced like the system default.
+  const previousRu = originalData.sins?.[sinType]?.previousRu?.[field];
+  if (typeof previousRu === "string" && normalizeComparable(stripInlineHtml(value)) === normalizeComparable(stripInlineHtml(previousRu))) return true;
+  if (getKnownSinTexts(sinType, field).some((known) => normalizeComparable(stripInlineHtml(value)) === normalizeComparable(stripInlineHtml(known)))) return true;
   if (original !== undefined) return normalizeComparable(stripInlineHtml(value)) === normalizeComparable(stripInlineHtml(original));
   const marker = SIN_DOSSIER_DEFAULT_MARKERS[sinType]?.[field];
   if (!marker) return false;
@@ -1508,6 +1577,7 @@ function shouldReplaceSinDossierField(value, sinType, field) {
 function shouldReplaceSinBiography(biography, appearance, sinType) {
   if (isDefaultSinDossierText(biography, sinType, "appearance")) return true;
   if (Object.values(SIN_DOSSIER_TRANSLATIONS).some((entry) => entry.appearance === biography)) return true;
+  if (getKnownSinTexts(sinType, "appearance").includes(biography)) return true;
   if (normalizeText(biography)) return false;
   return !normalizeText(appearance) || isDefaultSinDossierText(appearance, sinType, "appearance");
 }
@@ -1515,13 +1585,15 @@ function shouldReplaceSinBiography(biography, appearance, sinType) {
 function translateSinQuestionArray(current, sinType, key) {
   if (!Array.isArray(current)) return null;
   const defaults = SIN_DOSSIER_DEFAULT_QUESTIONS[sinType]?.[key];
-  const translated = SIN_DOSSIER_TRANSLATIONS[sinType]?.[key];
+  const translated = getSinTranslation(sinType)?.[key];
+  const previousRu = originalData.sins?.[sinType]?.previousRu?.[key] ?? [];
   if (!defaults?.length || !translated?.length) return null;
 
   let changed = false;
   const next = current.map((entry, index) => {
     const currentQuestion = typeof entry === "string" ? entry : entry?.question;
-    if (!translated[index] || normalizeComparable(currentQuestion) !== normalizeComparable(defaults[index])) {
+    const known = [defaults[index], previousRu[index]].filter(Boolean).map(normalizeComparable);
+    if (!translated[index] || !known.includes(normalizeComparable(currentQuestion)) || currentQuestion === translated[index]) {
       return cloneValue(entry);
     }
 
@@ -1620,9 +1692,15 @@ function buildTranslatedDomainData(domainData, sinType) {
     }
     const original = record.original?.fields?.["system.domainDescription"];
     const originalDossier = originalData.sins?.[sinType]?.domains?.[abilityKey]?.value;
+    const current = normalizeComparable(stripInlineHtml(ability.value));
+    const knownTranslations = [
+      ...getKnownTranslations(record, "domainDescription"),
+      ...getPreviousTranslations(record, "domainDescription")
+    ];
     if (ability.value !== value && (
-      normalizeComparable(stripInlineHtml(ability.value)) === normalizeComparable(stripInlineHtml(original))
-      || normalizeComparable(stripInlineHtml(ability.value)) === normalizeComparable(stripInlineHtml(originalDossier))
+      current === normalizeComparable(stripInlineHtml(original))
+      || current === normalizeComparable(stripInlineHtml(originalDossier))
+      || knownTranslations.some((known) => current === normalizeComparable(stripInlineHtml(known)))
       || !ability.value
     )) {
       next[abilityKey].value = value;
@@ -1637,7 +1715,7 @@ function buildSinDossierPatch(actor) {
   if (!isSinLikeActor(actor)) return null;
 
   const sinType = normalizeLookup(actor.system?.sinType);
-  const translation = SIN_DOSSIER_TRANSLATIONS[sinType];
+  const translation = getSinTranslation(sinType);
   if (!translation) return null;
 
   const system = actor.system ?? {};
@@ -1675,7 +1753,8 @@ function buildSinDossierPatch(actor) {
 
   for (const [field, value] of Object.entries(translation.attackRoll ?? {})) {
     const current = system.attackRoll?.[field];
-    if (typeof current === "string" && /^(?:\d+|\d+d\d+) stress$/i.test(normalizeText(current))) {
+    const knownRu = [SIN_DOSSIER_TRANSLATIONS[sinType]?.attackRoll?.[field], CONFIG.CAIN_RU?.sinDossierOverrides?.[sinType]?.attackRoll?.[field]];
+    if (typeof current === "string" && current !== value && (/^(?:\d+|\d+d\d+) stress$/i.test(normalizeText(current)) || knownRu.includes(current))) {
       setPatchValue(patch, `system.attackRoll.${field}`, current, value);
     }
   }
@@ -1716,9 +1795,24 @@ async function applySinDossierTranslations(actor) {
   }
 }
 
+// Default questionnaire of new exorcists (system base-actor schema); wording from the core book, p. 44.
+const ACTOR_BIOGRAPHY_DEFAULT = "<b>QUESTIONNAIRE</b><ul><li>How did you first manifest your powers?</li><li>Is your sin-seed in your brain or in your heart?</li><li>What do you hide in the deepest parts of you?</li><li>Is your hand your hand?</li><li>Do you remember the face of your mother?</li></ul>";
+const ACTOR_BIOGRAPHY_RU = "<b>ВОПРОСЫ</b><ul><li>Как впервые проявились ваши способности?</li><li>Находится ли ваше семя греха в мозге или в сердце?</li><li>Что вы скрываете в самых потаённых уголках своей души?</li><li>Является ли ваша рука вашей рукой?</li><li>Помните ли вы лицо своей матери?</li></ul>";
+
+function translateDefaultBiography(actor) {
+  if (!shouldTranslateRuntime() || !actor?.system || isSinLikeActor(actor)) return;
+  if (normalizeComparable(stripInlineHtml(actor.system.biography)) !== normalizeComparable(stripInlineHtml(ACTOR_BIOGRAPHY_DEFAULT))) return;
+  try {
+    actor.updateSource({ "system.biography": ACTOR_BIOGRAPHY_RU });
+  } catch (error) {
+    console.warn(`CAIN RU | Could not translate biography for ${actor.name}`, error);
+  }
+}
+
 async function applyRuntimeSinDossierTranslations() {
   if (!shouldTranslateRuntime()) return;
   for (const actor of game.actors ?? []) {
+    translateDefaultBiography(actor);
     await applySinDossierTranslations(actor);
   }
 }
@@ -1757,25 +1851,60 @@ async function loadTranslationIndex() {
           addLookupRecord(translationState.byOriginalName, normalizeLookup(alias), record);
         }
 
-        for (const [entryKey, value] of Object.entries(entry)) {
-          if (!TRANSLATED_LOOKUP_ENTRY_KEYS.has(entryKey)) continue;
-          if (typeof value !== "string") continue;
-          const translatedKey = normalizeLookup(value);
-          addLookupRecord(translationState.byTranslatedName, translatedKey, record);
+        for (const fields of [entry, ...Object.values(entry.variants ?? {})]) {
+          for (const [entryKey, value] of Object.entries(fields ?? {})) {
+            if (!TRANSLATED_LOOKUP_ENTRY_KEYS.has(entryKey)) continue;
+            if (typeof value !== "string") continue;
+            const translatedKey = normalizeLookup(value);
+            addLookupRecord(translationState.byTranslatedName, translatedKey, record);
+          }
         }
-        for (const [entryKey, value] of Object.entries(record.original?.previous ?? {})) {
-          if (TRANSLATED_LOOKUP_ENTRY_KEYS.has(entryKey) && typeof value === "string") addLookupRecord(translationState.byTranslatedName, normalizeLookup(value), record);
+        for (const previous of [record.original?.previous, ...(record.original?.previousVersions ?? [])]) {
+          for (const [entryKey, value] of Object.entries(previous ?? {})) {
+            if (TRANSLATED_LOOKUP_ENTRY_KEYS.has(entryKey) && typeof value === "string") addLookupRecord(translationState.byTranslatedName, normalizeLookup(value), record);
+          }
         }
       }
 
       translationState.byPackName.set(packName, packMap);
     }
 
+    await loadExtraTranslationSources();
+
     translationState.loaded = true;
     return translationState;
   })();
 
   return translationState.loadPromise;
+}
+
+// Entries from other modules replace fields of this module's entries with the same original name.
+async function loadExtraTranslationSources() {
+  for (const source of CONFIG.CAIN_RU?.extraSources ?? []) {
+    for (const fileName of source.files ?? []) {
+      let data;
+      try {
+        const response = await fetch(`${source.path}/${fileName}`);
+        if (!response.ok) continue;
+        data = await response.json();
+      } catch (error) {
+        console.warn(`CAIN RU | Could not load extra translation file ${source.path}/${fileName}`, error);
+        continue;
+      }
+      const packName = fileName.replace(/^cain\./, "").replace(/\.json$/, "");
+      const packMap = translationState.byPackName.get(packName);
+      if (!packMap) continue;
+      for (const [originalName, entry] of Object.entries(data.entries ?? {})) {
+        const record = packMap.get(normalizeLookup(originalName));
+        if (!record || !entry || typeof entry !== "object") continue;
+        record.baseEntry ??= record.entry;
+        record.entry = { ...record.entry, ...entry };
+        for (const [entryKey, value] of Object.entries(entry)) {
+          if (TRANSLATED_LOOKUP_ENTRY_KEYS.has(entryKey) && typeof value === "string") addLookupRecord(translationState.byTranslatedName, normalizeLookup(value), record);
+        }
+      }
+    }
+  }
 }
 
 function scoreTranslationRecord(source, record) {
@@ -1810,6 +1939,8 @@ function chooseTranslationRecord(source, records) {
 
 function getTranslationRecordForData(source) {
   if (!translationState.loaded || !source) return null;
+  // Documents written in Russian by another module (e.g. cain-ru-1-4) may share a name with a translated entry.
+  if (source.flags?.[MODULE_ID]?.skipTranslation) return null;
   const originalName = source.flags?.[MODULE_ID]?.search?.originalName ?? source.flags?.babele?.originalName;
   if (originalName) {
     const record = chooseTranslationRecord(source, translationState.byOriginalName.get(normalizeLookup(originalName)));
@@ -1835,24 +1966,53 @@ function getTranslationRecordForData(source) {
   return null;
 }
 
+function getSourceDocumentIds(source) {
+  const provenance = source?._stats?.compendiumSource ?? source?.flags?.core?.sourceId;
+  return [provenance?.match(/\.([^.]+)$/)?.[1], source?._id].filter(Boolean);
+}
+
+// Several compendium documents share one name; entry.variants holds translations keyed by document id.
+function resolveTranslationEntry(record, source) {
+  const entry = record?.entry;
+  if (!entry?.variants) return entry;
+  const { variants, ...base } = entry;
+  const override = getSourceDocumentIds(source).map((id) => variants[id]).find(Boolean);
+  return override ? { ...base, ...override } : base;
+}
+
+function getKnownTranslations(record, entryKey) {
+  const entry = record?.entry ?? {};
+  // baseEntry is this module's own wording when an overlay module replaced it.
+  const base = record?.baseEntry ?? {};
+  return [entry[entryKey], base[entryKey], ...Object.values(entry.variants ?? {}).map((variant) => variant?.[entryKey])].filter((value) => value !== undefined);
+}
+
+// Older translations this module shipped; a document still holding one of them was never edited by hand.
+function getPreviousTranslations(record, entryKey) {
+  const original = record?.original ?? {};
+  return [original.previous?.[entryKey], ...(original.previousVersions ?? []).map((version) => version?.[entryKey])].filter((value) => value !== undefined);
+}
+
 function buildTranslationPatch(source) {
   const record = getTranslationRecordForData(source);
   if (!record) return null;
+  const entry = resolveTranslationEntry(record, source);
 
   const patch = {};
   setByPath(patch, `flags.${MODULE_ID}.search`, buildBilingualSearchData(source, record));
   for (const [entryKey, targetPath] of Object.entries(record.mapping)) {
-    if (!Object.prototype.hasOwnProperty.call(record.entry, entryKey)) continue;
+    if (!Object.prototype.hasOwnProperty.call(entry, entryKey)) continue;
     if (["pages", "results", "text"].includes(targetPath)) continue;
     const current = getByPath(source, targetPath);
     const original = record.original?.fields?.[targetPath];
     const previous = source.flags?.[MODULE_ID]?.applied?.[entryKey];
-    const translated = record.entry[entryKey];
+    const translated = entry[entryKey];
     const matchesVariant = record.original?.variants?.some((variant) => !valuesDiffer(current, variant.fields[targetPath]));
+    const matchesKnownTranslation = getKnownTranslations(record, entryKey).some((value) => !valuesDiffer(current, value));
     // A matching item name alone is not permission to overwrite a player's changes.
-    const previousTranslation = record.original?.previous?.[entryKey];
-    if (current !== undefined && !matchesVariant && valuesDiffer(current, original) && valuesDiffer(current, previous) && valuesDiffer(current, previousTranslation) && valuesDiffer(current, translated)) continue;
-    setByPath(patch, targetPath, record.entry[entryKey]);
+    const matchesPreviousTranslation = getPreviousTranslations(record, entryKey).some((value) => !valuesDiffer(current, value));
+    if (current !== undefined && !matchesVariant && !matchesKnownTranslation && !matchesPreviousTranslation && valuesDiffer(current, original) && valuesDiffer(current, previous)) continue;
+    setByPath(patch, targetPath, translated);
     patch.flags[MODULE_ID].applied ??= {};
     patch.flags[MODULE_ID].applied[entryKey] = cloneValue(translated);
   }
@@ -2014,7 +2174,7 @@ async function patchCainCompendiumIndex(pack) {
   }
 
   for (const entry of index) {
-    const originalName = entry.flags?.[MODULE_ID]?.originalName ?? entry.name;
+    const originalName = entry.flags?.[MODULE_ID]?.originalName ?? entry.flags?.babele?.originalName ?? entry.name;
     const record = packMap.get(normalizeLookup(originalName))
       ?? chooseTranslationRecord({ name: originalName }, translationState.byOriginalName.get(normalizeLookup(originalName)) ?? []);
     if (!record?.entry?.name) continue;
@@ -2023,7 +2183,7 @@ async function patchCainCompendiumIndex(pack) {
     entry.flags[MODULE_ID] ??= {};
     entry.flags[MODULE_ID].originalName ??= originalName;
     entry.flags[MODULE_ID].search = buildBilingualSearchData(entry, record);
-    entry.name = record.entry.name;
+    entry.name = resolveTranslationEntry(record, entry).name ?? record.entry.name;
   }
 }
 
@@ -2299,6 +2459,7 @@ async function installSheetDataTranslations() {
         if (this.actor) applyRuntimeActorTranslations(this.actor);
         if (this.item) applyTranslationToDocument(this.item);
       }
+      if (this.actor) translateDefaultBiography(this.actor);
       if (this.actor) await applySinDossierTranslations(this.actor);
       const data = await original.apply(this, args);
       // The system's bond template asks for abilityName, absent in bondAbility's schema.
@@ -2322,6 +2483,7 @@ function installCompendiumReaders() {
 
 function installSinCreationHooks() {
   Hooks.on("preCreateActor", (actor, data) => {
+    if (data?.system?.biography === undefined) translateDefaultBiography(actor);
     if (!shouldTranslateRuntime() || !isSinLikeActor(actor)) return;
     const defaults = originalData.sins?.[actor.system?.sinType];
     if (defaults) {
